@@ -46,6 +46,10 @@ def home_dir() -> Path:
     override = os.environ.get("BASECAMP_MCP_HOME")
     if override:
         return Path(os.path.expanduser(os.path.expandvars(override)))
+    return default_home_dir()
+
+
+def default_home_dir() -> Path:
     if os.name == "nt":
         base = os.environ.get("APPDATA") or os.path.expanduser("~\\AppData\\Roaming")
         return Path(base) / PACKAGE

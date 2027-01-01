@@ -8,8 +8,10 @@ import threading
 import time
 from pathlib import Path
 from unittest.mock import MagicMock
+from urllib.parse import urlsplit
 
 import pytest
+import requests
 import uvicorn
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
@@ -238,6 +240,74 @@ def test_search_reports_a_bad_project_id(monkeypatch, no_requests):
         basecamp_fastmcp.call_tool_unwrapped("search_basecamp", {"query": "a", "project_id": "../1"})
     )
     assert "numeric Basecamp ID" in result["message"]
+
+
+# --------------------------------------------------------------------- download addresses
+
+OTHER_SITE_URLS = [
+    r"https://other.example\@3.basecampapi.com/x",
+    r"https://other.example\.basecampapi.com/x",
+    "https://user@3.basecampapi.com/x",
+    "https://3.basecampapi.com@other.example/x",
+    "https://other.example\t@3.basecampapi.com/x",
+    "http://3.basecampapi.com/x",
+]
+
+
+@pytest.mark.parametrize("url", OTHER_SITE_URLS)
+def test_download_refuses_an_ambiguous_address(no_requests, url):
+    with pytest.raises(Exception, match="non-basecampapi host"):
+        make_client().download_attachment(url)
+
+
+@pytest.mark.parametrize("location", ["http://storage.example/x", r"https://a.example\@b.example/x"])
+def test_download_refuses_an_unsafe_redirect(monkeypatch, location):
+    asked = []
+
+    def redirect(url, **kwargs):
+        asked.append(url)
+        return MagicMock(status_code=302, headers={"Location": location})
+
+    monkeypatch.setattr(basecamp_client.requests, "get", redirect)
+    with pytest.raises(Exception, match="unsafe attachment redirect"):
+        make_client().download_attachment("https://3.basecampapi.com/1/blobs/k/download/a")
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize("start", ["address", "redirect", "upload", "next page"])
+def test_token_only_ever_reaches_basecamp(monkeypatch, start):
+    """Record the host each request is really sent to, as ``requests`` reads it."""
+    crafted = r"https://other.example\@3.basecampapi.com/x"
+    first = "https://3.basecampapi.com/1/blobs/k/download/a"
+    token_hosts = []
+
+    def fake_get(url, **kwargs):
+        if "Authorization" in kwargs.get("headers", {}):
+            host = urlsplit(requests.Request("GET", url).prepare().url).hostname
+            token_hosts.append(host)
+        response = MagicMock(status_code=200, headers={}, links={})
+        response.iter_content.return_value = [b"data"]
+        response.json.return_value = []
+        if url == first and start == "redirect":
+            response.status_code, response.headers = 302, {"Location": crafted}
+        if url.endswith("uploads/2.json"):
+            response.json.return_value = {"download_url": crafted}
+        if url.endswith("projects.json") and start == "next page":
+            response.json.return_value = [{}]
+            response.links = {"next": {"url": crafted}}
+        return response
+
+    monkeypatch.setattr(basecamp_client.requests, "get", fake_get)
+    client = make_client()
+    calls = {
+        "address": lambda: client.download_attachment(crafted),
+        "redirect": lambda: client.download_attachment(first),
+        "upload": lambda: client.download_upload("1", "2"),
+        "next page": lambda: client.get_projects(),
+    }
+    with pytest.raises(Exception, match="Refusing"):
+        calls[start]()
+    assert set(token_hosts) <= {"3.basecampapi.com"}
 
 
 # --------------------------------------------------------------------- guards

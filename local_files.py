@@ -61,12 +61,10 @@ def max_upload_bytes() -> int:
 
 
 def _settings_dirs() -> list[Path]:
-    from basecamp_mcp_server.cli import home_dir
+    from basecamp_mcp_server.cli import default_home_dir, home_dir
 
-    dirs = [home_dir()]
-    default = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    dirs.append(Path(default) / "basecamp-mcp-server")
-    return dirs
+    # Both: an override may leave an earlier sign-in behind in the default folder.
+    return [home_dir(), default_home_dir()]
 
 
 def _own_files() -> list[Path]:
@@ -102,7 +100,8 @@ def _is_private(real_path: Path, opened: os.stat_result) -> bool:
     if any(same(own, opened) for own in _own_files()):
         return True
     settings = [s for s in map(_stat_or_none, _settings_dirs()) if s is not None]
-    if any(same(parent, folder) for parent in real_path.parents for folder in settings):
+    # Only the folder's own files: it is flat, and it may be set to a broad folder.
+    if any(same(real_path.parent, folder) for folder in settings):
         return True
     return any(real_path.is_relative_to(folder) for folder in _SYSTEM_DIRS)
 
