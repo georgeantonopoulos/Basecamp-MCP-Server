@@ -37,6 +37,16 @@ def require_safe_endpoint(endpoint: str) -> None:
         raise ValueError(f"Refusing unsafe Basecamp endpoint {endpoint[:80]!r}")
 
 
+def accepts_id_list(name):
+    """Mark an ``*_id`` parameter that also takes comma-separated IDs."""
+
+    def mark(method):
+        method.id_list_params = {name}
+        return method
+
+    return mark
+
+
 def _checked(method):
     signature = inspect.signature(method)
     id_params = {
@@ -56,7 +66,10 @@ def _checked(method):
             # None or "" means "not given" for an optional parameter.
             if name not in bound.arguments or (optional and value in (None, "")):
                 continue
-            if name.endswith("_ids") and isinstance(value, (list, tuple, set)):
+            is_list = name.endswith("_ids") or name in getattr(method, "id_list_params", ())
+            if is_list and isinstance(value, str):
+                value = value.split(",")
+            if is_list and isinstance(value, (list, tuple, set)):
                 for item in value:
                     require_id(name, item)
             else:

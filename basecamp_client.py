@@ -9,7 +9,7 @@ from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
 
 import local_files
-from id_checks import checked_ids, require_date, require_safe_endpoint
+from id_checks import accepts_id_list, checked_ids, require_date, require_safe_endpoint
 
 
 # Keep API calls bounded so an unavailable Basecamp endpoint cannot hang an
@@ -2830,6 +2830,7 @@ class BasecampClient:
         endpoint = f"buckets/{project_id}/vaults/{vault_id}/vaults.json"
         return self._get_paginated_collection(endpoint)
 
+    @accepts_id_list("project_id")  # Basecamp takes "1,2" as the bucket filter
     def get_recordings(self, recording_type, project_id=None, status="active",
                        sort="created_at", direction="desc"):
         """List recordings of one supported type across a project or account."""

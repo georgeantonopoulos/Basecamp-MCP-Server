@@ -119,10 +119,17 @@ def read_for_upload(file_path: str, max_bytes: int | None = None) -> bytes:
     real_path = Path(os.path.realpath(file_path))
     # O_NONBLOCK: opening a named pipe must not hang the server.
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
-    with os.fdopen(os.open(real_path, flags), "rb") as handle:
-        opened = os.fstat(handle.fileno())
+    descriptor = os.open(real_path, flags)
+    try:
+        opened = os.fstat(descriptor)
+        # Checked before fdopen, which raises on a folder and leaks the descriptor.
         if not stat.S_ISREG(opened.st_mode):
             raise UploadRefused("only regular files can be uploaded")
+        handle = os.fdopen(descriptor, "rb")
+    except BaseException:
+        os.close(descriptor)
+        raise
+    with handle:
         if _is_private(real_path, opened):
             raise UploadRefused(
                 "that file belongs to the server's own settings or sign-in data "

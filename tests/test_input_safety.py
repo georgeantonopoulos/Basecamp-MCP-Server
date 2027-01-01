@@ -174,12 +174,25 @@ def test_own_settings_and_sign_in_files_are_refused(private_files, sent, tmp_pat
     assert sent == []
 
 
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
 def test_only_regular_files_can_be_uploaded(sent, tmp_path):
     pipe = tmp_path / "pipe"
     os.mkfifo(pipe)
     for path in (pipe, Path("/dev/zero")):
         with pytest.raises(local_files.UploadRefused, match="regular files"):
             make_client().create_attachment(str(path), "x")
+    assert sent == []
+
+
+def test_refused_folder_is_closed(monkeypatch, sent, tmp_path):
+    closed, opened = [], []
+    real_open, real_close = os.open, os.close
+    monkeypatch.setattr(os, "open", lambda *a, **k: opened.append(real_open(*a, **k)) or opened[-1])
+    monkeypatch.setattr(os, "close", lambda fd: closed.append(fd) or real_close(fd))
+
+    with pytest.raises((local_files.UploadRefused, OSError)):
+        local_files.read_for_upload(str(tmp_path))
+    assert closed == opened
     assert sent == []
 
 
@@ -219,6 +232,20 @@ def test_numbers_are_accepted_as_text_or_integers(monkeypatch):
     )
     make_client().get_events(12, "34")
     assert seen == ["https://3.basecampapi.com/1/buckets/12/recordings/34/events.json"]
+
+
+def test_recordings_still_takes_several_projects(monkeypatch):
+    asked = []
+
+    def fake_get(url, **kwargs):
+        asked.append(kwargs["params"]["bucket"])
+        return MagicMock(status_code=200, json=lambda: [], links={})
+
+    monkeypatch.setattr(basecamp_client.requests, "get", fake_get)
+    make_client().get_recordings("Todo", "12,34")
+    assert asked == ["12,34"]
+    with pytest.raises(ValueError, match="numeric Basecamp ID"):
+        make_client().get_recordings("Todo", "12,../3")
 
 
 def test_occurrence_date_must_be_a_date(no_requests):
