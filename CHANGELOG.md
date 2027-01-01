@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Security
+
+- **Over HTTP, no tool reads files on the server.** `create_attachment` and `update_account_logo` took a file path and read it on the machine running the server, so a signed-in user of a web server could upload its files, including its settings and other people's sign-ins, into their own Basecamp. Both now refuse over HTTP. If you ran `serve` with people you don't fully trust, change your app's Client Secret at launchpad.37signals.com, delete `http_oauth.json`, and ask everyone to remove the app under their Basecamp sign-ins and connect again.
+- **IDs must be plain numbers.** Anything else is refused before a request is made, so a crafted ID can't point a request at a different address.
+
+### Changed
+
+- Local uploads are limited to 100 MB (set `BASECAMP_MCP_MAX_UPLOAD_MB` to change it), and the server's own settings and sign-in files are never uploaded.
+
 ## [1.2.0] - 2026-11-25
 
 ### Added

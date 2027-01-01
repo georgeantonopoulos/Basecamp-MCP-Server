@@ -13,14 +13,14 @@ def test_recording_status_client_uses_documented_endpoint():
     response = MagicMock(status_code=204)
 
     with patch.object(client, "put", return_value=response) as put:
-        assert client.trash_recording("project-1", "recording-1") is True
-        assert client.archive_recording("project-1", "recording-1") is True
-        assert client.restore_recording("project-1", "recording-1") is True
+        assert client.trash_recording("101", "201") is True
+        assert client.archive_recording("101", "201") is True
+        assert client.restore_recording("101", "201") is True
 
     assert [call.args[0] for call in put.call_args_list] == [
-        "buckets/project-1/recordings/recording-1/status/trashed.json",
-        "buckets/project-1/recordings/recording-1/status/archived.json",
-        "buckets/project-1/recordings/recording-1/status/active.json",
+        "buckets/101/recordings/201/status/trashed.json",
+        "buckets/101/recordings/201/status/archived.json",
+        "buckets/101/recordings/201/status/active.json",
     ]
 
 
@@ -40,9 +40,9 @@ def test_recording_tools_return_success_messages():
     async def run():
         with patch.object(basecamp_fastmcp, "_get_basecamp_client", return_value=client):
             return (
-                await basecamp_fastmcp.trash_recording("project-1", "recording-1"),
-                await basecamp_fastmcp.archive_recording("project-1", "recording-1"),
-                await basecamp_fastmcp.restore_recording("project-1", "recording-1"),
+                await basecamp_fastmcp.trash_recording("101", "201"),
+                await basecamp_fastmcp.archive_recording("101", "201"),
+                await basecamp_fastmcp.restore_recording("101", "201"),
             )
 
     trash, archive, restore = asyncio.run(run())

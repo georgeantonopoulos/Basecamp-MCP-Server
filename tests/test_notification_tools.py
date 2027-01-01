@@ -33,11 +33,11 @@ def test_notification_mutations_accept_no_content_without_parsing_json():
     with patch.object(client, "put", return_value=no_content):
         assert client.mark_notifications_read(["sgid-1"]) is True
         assert client.update_subscription(
-            "project-1", "recording-1", subscriptions=["person-1"]
+            "101", "201", subscriptions=["501"]
         ) == {"updated": True}
     with patch.object(client, "post", return_value=no_content):
         assert client.subscribe_to_recording(
-            "project-1", "recording-1"
+            "101", "201"
         ) == {"subscribed": True}
 
     no_content.json.assert_not_called()
@@ -61,22 +61,22 @@ def test_subscription_client_uses_recording_routes_and_requires_a_change():
     delete_response = MagicMock(status_code=204)
 
     with patch.object(client, "get", return_value=get_response) as get:
-        assert client.get_subscription("project-1", "recording-1")["subscribed"] is True
+        assert client.get_subscription("101", "201")["subscribed"] is True
     with patch.object(client, "post", return_value=post_response) as post:
-        assert client.subscribe_to_recording("project-1", "recording-1")["subscribed"] is True
+        assert client.subscribe_to_recording("101", "201")["subscribed"] is True
     with patch.object(client, "delete", return_value=delete_response) as delete:
-        assert client.unsubscribe_from_recording("project-1", "recording-1") is True
+        assert client.unsubscribe_from_recording("101", "201") is True
     with patch.object(client, "put", return_value=put_response) as put:
-        assert client.update_subscription("project-1", "recording-1", ["2"], ["3"])["subscribers"]
+        assert client.update_subscription("101", "201", ["2"], ["3"])["subscribers"]
 
-    endpoint = "buckets/project-1/recordings/recording-1/subscription.json"
+    endpoint = "buckets/101/recordings/201/subscription.json"
     get.assert_called_once_with(endpoint)
     post.assert_called_once_with(endpoint)
     delete.assert_called_once_with(endpoint)
     put.assert_called_once_with(endpoint, {"subscriptions": ["2"], "unsubscriptions": ["3"]})
 
     try:
-        client.update_subscription("project-1", "recording-1")
+        client.update_subscription("101", "201")
     except ValueError as exc:
         assert "is required" in str(exc)
     else:
@@ -111,10 +111,10 @@ def test_notification_tools_return_structured_results():
                 await basecamp_fastmcp.get_notifications(),
                 await basecamp_fastmcp.get_bubble_ups(),
                 await basecamp_fastmcp.mark_notifications_read(["sgid-1"]),
-                await basecamp_fastmcp.get_subscription("project-1", "recording-1"),
-                await basecamp_fastmcp.subscribe_to_recording("project-1", "recording-1"),
-                await basecamp_fastmcp.unsubscribe_from_recording("project-1", "recording-1"),
-                await basecamp_fastmcp.update_subscription("project-1", "recording-1", ["2"], ["3"]),
+                await basecamp_fastmcp.get_subscription("101", "201"),
+                await basecamp_fastmcp.subscribe_to_recording("101", "201"),
+                await basecamp_fastmcp.unsubscribe_from_recording("101", "201"),
+                await basecamp_fastmcp.update_subscription("101", "201", ["2"], ["3"]),
             )
 
     notifications, bubbles, marked, subscription, subscribed, unsubscribed, updated = asyncio.run(run())

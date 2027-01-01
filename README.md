@@ -146,6 +146,8 @@ Apps that connect to a URL instead of starting a program, such as claude.ai cust
 
 The server speaks plain HTTP, so put a reverse proxy or tunnel in front for HTTPS. `--public-url` is the address people reach it at. To try it on your own machine, `serve --port 8000` uses `http://localhost:8000` and the default `http://localhost:8000/auth/callback` Redirect URI. Sign-ins are kept in `http_oauth.json` in the settings folder, with this server's own tokens stored only as hashes.
 
+Over HTTP, `create_attachment` and `update_account_logo` are refused: they take a file path, which would point at a file on the server rather than on your computer. Use stdio mode to upload files.
+
 **Just for yourself?** `serve --auth key` skips per-person sign-in and uses the token saved by `login`. Every request must then carry an access key, which the first run creates, saves as `BASECAMP_MCP_HTTP_TOKEN` and prints with a ready-made command:
 
 ```bash
@@ -476,6 +478,7 @@ It holds `.env` (your Basecamp app's Client ID and Secret), `oauth_tokens.json` 
 | `BASECAMP_REDIRECT_URI` | Must match your Basecamp app. Default `http://localhost:8000/auth/callback`. |
 | `BASECAMP_ACCOUNT_ID` | Fallback account if the token doesn't record one. |
 | `USER_AGENT` | Name sent to Basecamp's API. Basecamp asks for contact details; the default points to this project. |
+| `BASECAMP_MCP_MAX_UPLOAD_MB` | Largest local file `create_attachment` uploads. Default `100`. |
 | `BASECAMP_MCP_HTTP_AUTH` | `oauth` (default) or `key` for `serve`. |
 | `BASECAMP_MCP_PUBLIC_URL` | Address people reach `serve` at (`--public-url`). |
 | `BASECAMP_MCP_HTTP_REDIRECT_URI` | Basecamp Redirect URI for `serve`. Default `<public URL>/auth/callback`. |

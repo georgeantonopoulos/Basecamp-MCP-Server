@@ -6,6 +6,9 @@ from urllib.parse import unquote, urljoin, urlparse
 import requests
 from dotenv import load_dotenv
 
+import local_files
+from id_checks import checked_ids, require_date, require_safe_endpoint
+
 
 # Keep API calls bounded so an unavailable Basecamp endpoint cannot hang an
 # MCP request indefinitely. Downloads use the same connect timeout with a
@@ -65,6 +68,7 @@ def _read_capped_body(response, max_bytes, kind):
     return b"".join(chunks), total
 
 
+@checked_ids
 class BasecampClient:
     """
     Client for interacting with Basecamp 3 API using Basic Authentication or OAuth 2.0.
@@ -137,6 +141,7 @@ class BasecampClient:
 
     def get(self, endpoint, params=None):
         """Make a GET request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.get(
             url,
@@ -251,6 +256,7 @@ class BasecampClient:
 
     def post(self, endpoint, data=None):
         """Make a POST request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.post(
             url,
@@ -262,6 +268,7 @@ class BasecampClient:
 
     def put(self, endpoint, data=None):
         """Make a PUT request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.put(
             url,
@@ -273,6 +280,7 @@ class BasecampClient:
 
     def delete(self, endpoint):
         """Make a DELETE request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.delete(
             url,
@@ -283,6 +291,7 @@ class BasecampClient:
 
     def patch(self, endpoint, data=None):
         """Make a PATCH request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.patch(
             url,
@@ -1052,20 +1061,17 @@ class BasecampClient:
         extension = os.path.splitext(file_path)[1].lower()
         if extension not in allowed_extensions:
             raise ValueError("logo must be PNG, JPEG, GIF, WebP, AVIF, or HEIC")
-        file_size = os.path.getsize(file_path)
-        if file_size > 5 * 1024 * 1024:
-            raise ValueError("logo must not exceed 5 MB")
+        logo = local_files.read_for_upload(file_path, max_bytes=5 * 1024 * 1024)
         content_type = mimetypes.guess_type(file_path)[0] or "application/octet-stream"
         headers = self.headers.copy()
         headers.pop("Content-Type", None)
-        with open(file_path, "rb") as logo:
-            response = requests.put(
-                f"{self.base_url}/account/logo.json",
-                auth=self.auth,
-                headers=headers,
-                files={"logo": (os.path.basename(file_path), logo, content_type)},
-                timeout=DEFAULT_REQUEST_TIMEOUT,
-            )
+        response = requests.put(
+            f"{self.base_url}/account/logo.json",
+            auth=self.auth,
+            headers=headers,
+            files={"logo": (os.path.basename(file_path), logo, content_type)},
+            timeout=DEFAULT_REQUEST_TIMEOUT,
+        )
         if response.status_code == 204:
             return True
         raise Exception(
@@ -2142,6 +2148,7 @@ class BasecampClient:
 
     def get_schedule_entry_occurrence(self, project_id, entry_id, date):
         """Get one occurrence of a recurring schedule entry."""
+        require_date("date", date)
         response = self.get(
             f"buckets/{project_id}/schedule_entries/{entry_id}/occurrences/{date}.json"
         )
@@ -2723,8 +2730,7 @@ class BasecampClient:
     # New methods for additional Basecamp API functionality
     def create_attachment(self, file_path, name, content_type="application/octet-stream"):
         """Upload an attachment and return the attachable sgid."""
-        with open(file_path, "rb") as f:
-            data = f.read()
+        data = local_files.read_for_upload(file_path)
 
         headers = self.headers.copy()
         headers["Content-Type"] = content_type

@@ -28,6 +28,7 @@ from mcp.types import (
 # Import existing business logic
 from basecamp_client import BasecampClient
 from search_utils import BasecampSearch
+from id_checks import require_id
 from recording_utils import compact_recording
 import sign_in_messages
 import token_storage
@@ -1092,7 +1093,7 @@ async def update_account_logo(file_path: str) -> Dict[str, Any]:
     """Upload or replace the account logo (administrator/owner only).
 
     Args:
-        file_path: Path to the file to upload.
+        file_path: Local path to a file on the computer running this server. Not available over HTTP.
     """
     if not file_path:
         return _error_response("Invalid input", "file_path is required")
@@ -2489,6 +2490,12 @@ async def search_basecamp(query: str, project_id: Optional[str] = None) -> Dict[
         query: Search query
         project_id: Optional project ID to limit search scope
     """
+    if project_id:
+        # Search swallows per-request errors, so refuse a bad ID up front.
+        try:
+            require_id("project_id", project_id)
+        except ValueError as e:
+            return _error_response("Invalid input", str(e))
     client = _get_basecamp_client()
     if not client:
         return _get_auth_error_response()
@@ -5196,7 +5203,7 @@ async def create_attachment(file_path: str, name: str, content_type: Optional[st
     """Upload a file as an attachment.
 
     Args:
-        file_path: Local path to file
+        file_path: Local path to a file on the computer running this server. Not available over HTTP.
         name: Filename for Basecamp
         content_type: MIME type
     """

@@ -33,37 +33,37 @@ def test_comment_tools_are_registered_with_expected_signatures():
 @patch("basecamp_fastmcp._get_basecamp_client")
 def test_get_comment_returns_compatibility_shape(mock_get_client):
     client = Mock()
-    client.get_comment.return_value = {"id": "comment-1", "content": "Hello"}
+    client.get_comment.return_value = {"id": "1401", "content": "Hello"}
     mock_get_client.return_value = client
 
-    result = run_tool(basecamp_fastmcp.get_comment, "comment-1", "project-1")
+    result = run_tool(basecamp_fastmcp.get_comment, "1401", "101")
 
     assert result == {
         "status": "success",
-        "comment": {"id": "comment-1", "content": "Hello"},
+        "comment": {"id": "1401", "content": "Hello"},
     }
-    client.get_comment.assert_called_once_with("comment-1", "project-1")
+    client.get_comment.assert_called_once_with("1401", "101")
 
 
 @patch("basecamp_fastmcp._get_basecamp_client")
 def test_update_comment_returns_compatibility_shape(mock_get_client):
     client = Mock()
-    client.update_comment.return_value = {"id": "comment-1", "content": "Updated"}
+    client.update_comment.return_value = {"id": "1401", "content": "Updated"}
     mock_get_client.return_value = client
 
     result = run_tool(
         basecamp_fastmcp.update_comment,
-        "comment-1",
-        "project-1",
+        "1401",
+        "101",
         "Updated",
     )
 
     assert result == {
         "status": "success",
-        "comment": {"id": "comment-1", "content": "Updated"},
+        "comment": {"id": "1401", "content": "Updated"},
         "message": "Comment updated successfully",
     }
-    client.update_comment.assert_called_once_with("comment-1", "project-1", "Updated")
+    client.update_comment.assert_called_once_with("1401", "101", "Updated")
 
 
 @patch("basecamp_fastmcp._get_basecamp_client")
@@ -72,13 +72,13 @@ def test_delete_comment_returns_compatibility_shape(mock_get_client):
     client.delete_comment.return_value = True
     mock_get_client.return_value = client
 
-    result = run_tool(basecamp_fastmcp.delete_comment, "comment-1", "project-1")
+    result = run_tool(basecamp_fastmcp.delete_comment, "1401", "101")
 
     assert result == {
         "status": "success",
         "message": "Comment deleted successfully",
     }
-    client.delete_comment.assert_called_once_with("comment-1", "project-1")
+    client.delete_comment.assert_called_once_with("1401", "101")
 
 
 @patch("basecamp_fastmcp._get_basecamp_client")
@@ -87,7 +87,7 @@ def test_comment_tools_return_execution_errors(mock_get_client):
     client.get_comment.side_effect = RuntimeError("boom")
     mock_get_client.return_value = client
 
-    result = run_tool(basecamp_fastmcp.get_comment, "comment-1", "project-1")
+    result = run_tool(basecamp_fastmcp.get_comment, "1401", "101")
 
     assert result == {"error": "Execution error", "message": "boom"}
 
@@ -100,7 +100,7 @@ def test_delete_comment_trashes_through_recording_status_route():
     client = BasecampClient.__new__(BasecampClient)
     with patch.object(client, "put", return_value=MagicMock(status_code=204)) as put, \
             patch.object(client, "delete") as delete:
-        assert client.delete_comment("comment-1", "project-1") is True
+        assert client.delete_comment("1401", "101") is True
 
-    put.assert_called_once_with("buckets/project-1/recordings/comment-1/status/trashed.json")
+    put.assert_called_once_with("buckets/101/recordings/1401/status/trashed.json")
     delete.assert_not_called()
