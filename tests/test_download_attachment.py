@@ -58,7 +58,7 @@ def test_download_upload_respects_max_bytes_via_upload_metadata(client):
 
     with patch("basecamp_client.requests.get") as mock_get:
         with pytest.raises(Exception, match="exceeds max_bytes"):
-            client.download_upload("project-1", "upload-1", max_bytes=1024)
+            client.download_upload("101", "3801", max_bytes=1024)
 
     mock_get.assert_not_called()
 
@@ -70,7 +70,7 @@ def test_download_upload_rejects_external_download_url_before_request(client):
 
     with patch("basecamp_client.requests.get") as mock_get:
         with pytest.raises(Exception, match="non-basecampapi host"):
-            client.download_upload("project-1", "upload-1")
+            client.download_upload("101", "3801")
 
     mock_get.assert_not_called()
 
@@ -85,7 +85,7 @@ def test_download_upload_sanitizes_headers_streams_and_sets_timeout(client):
     )
 
     with patch("basecamp_client.requests.get", return_value=response) as mock_get:
-        result = client.download_upload("project-1", "upload-1", max_bytes=1024)
+        result = client.download_upload("101", "3801", max_bytes=1024)
 
     call = mock_get.call_args
     assert call.args[0] == "https://3.basecampapi.com/6164391/uploads/123/download"
@@ -122,7 +122,7 @@ def test_download_upload_respects_max_bytes_via_content_length(client):
 
     with patch("basecamp_client.requests.get", return_value=response):
         with pytest.raises(Exception, match="exceeds max_bytes"):
-            client.download_upload("project-1", "upload-1", max_bytes=1024)
+            client.download_upload("101", "3801", max_bytes=1024)
 
     response.close.assert_called_once()
 
@@ -134,7 +134,7 @@ def test_download_upload_respects_max_bytes_during_streaming(client):
 
     with patch("basecamp_client.requests.get", return_value=response):
         with pytest.raises(Exception, match="during streaming"):
-            client.download_upload("project-1", "upload-1", max_bytes=1024)
+            client.download_upload("101", "3801", max_bytes=1024)
 
     response.close.assert_called_once()
 

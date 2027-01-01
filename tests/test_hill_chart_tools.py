@@ -14,15 +14,15 @@ def test_hill_chart_client_uses_todoset_routes_and_project_resolution():
     response.json.return_value = {"enabled": True, "dots": []}
 
     with patch.object(client, "get", return_value=response) as get:
-        assert client.get_hill_chart("todoset-1") == {"enabled": True, "dots": []}
-    get.assert_called_once_with("todosets/todoset-1/hill.json")
+        assert client.get_hill_chart("301") == {"enabled": True, "dots": []}
+    get.assert_called_once_with("todosets/301/hill.json")
 
     client.get_project = MagicMock(
-        return_value={"dock": [{"name": "todoset", "id": "todoset-1"}]}
+        return_value={"dock": [{"name": "todoset", "id": "301"}]}
     )
     client.get_hill_chart = MagicMock(return_value={"enabled": True})
-    assert client.get_project_hill_chart("project-1") == {"enabled": True}
-    client.get_hill_chart.assert_called_once_with("todoset-1")
+    assert client.get_project_hill_chart("101") == {"enabled": True}
+    client.get_hill_chart.assert_called_once_with("301")
 
 
 def test_hill_chart_settings_use_documented_payload():
@@ -31,15 +31,15 @@ def test_hill_chart_settings_use_documented_payload():
     response.json.return_value = {"enabled": True, "dots": []}
     with patch.object(client, "put", return_value=response) as put:
         assert client.update_hill_chart_settings(
-            "todoset-1", ["list-1"], ["list-2"]
+            "301", ["list-1"], ["list-2"]
         )["enabled"] is True
     put.assert_called_once_with(
-        "todosets/todoset-1/hills/settings.json",
+        "todosets/301/hills/settings.json",
         {"tracked": ["list-1"], "untracked": ["list-2"]},
     )
 
     try:
-        client.update_hill_chart_settings("todoset-1")
+        client.update_hill_chart_settings("301")
     except ValueError as exc:
         assert "tracked or untracked" in str(exc)
     else:
@@ -60,9 +60,9 @@ def test_hill_chart_tools_are_registered_and_structured():
     async def run():
         with patch.object(basecamp_fastmcp, "_get_basecamp_client", return_value=client):
             return (
-                await basecamp_fastmcp.get_project_hill_chart("project-1"),
+                await basecamp_fastmcp.get_project_hill_chart("101"),
                 await basecamp_fastmcp.update_hill_chart_settings(
-                    "todoset-1", tracked=["list-1"]
+                    "301", tracked=["list-1"]
                 ),
             )
 

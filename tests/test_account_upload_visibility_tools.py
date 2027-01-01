@@ -57,29 +57,29 @@ def test_account_logo_upload_validates_file_and_uses_multipart(tmp_path):
 def test_visibility_and_upload_client_use_flat_routes():
     client = BasecampClient.__new__(BasecampClient)
     updated = MagicMock(status_code=200)
-    updated.json.return_value = {"id": "recording-1"}
+    updated.json.return_value = {"id": "201"}
     versions = MagicMock(status_code=200, links={})
     versions.json.return_value = [
         {"action": "created"}, {"action": "blob_changed"}
     ]
     created = MagicMock(status_code=201)
-    created.json.return_value = {"id": "upload-1"}
+    created.json.return_value = {"id": "3801"}
 
     with patch.object(client, "put", return_value=updated) as put:
-        assert client.update_recording_visibility("recording-1", True)["id"] == "recording-1"
-        assert client.update_upload("upload-1", description="Updated")["id"] == "recording-1"
+        assert client.update_recording_visibility("201", True)["id"] == "201"
+        assert client.update_upload("3801", description="Updated")["id"] == "201"
     with patch.object(client, "_get_paginated_collection", return_value=versions.json.return_value) as collect:
-        assert client.get_upload_versions("upload-1", "blob_changed") == [{"action": "blob_changed"}]
+        assert client.get_upload_versions("3801", "blob_changed") == [{"action": "blob_changed"}]
     with patch.object(client, "post", return_value=created) as post:
-        assert client.create_upload_version("upload-1", "sgid-1", base_name="new")['id'] == "upload-1"
+        assert client.create_upload_version("3801", "sgid-1", base_name="new")['id'] == "3801"
 
     assert put.call_args_list[0].args == (
-        "recordings/recording-1/client_visibility.json", {"visible_to_clients": True}
+        "recordings/201/client_visibility.json", {"visible_to_clients": True}
     )
-    assert put.call_args_list[1].args == ("uploads/upload-1.json", {"description": "Updated"})
-    collect.assert_called_once_with("uploads/upload-1/versions.json")
+    assert put.call_args_list[1].args == ("uploads/3801.json", {"description": "Updated"})
+    collect.assert_called_once_with("uploads/3801/versions.json")
     post.assert_called_once_with(
-        "uploads/upload-1/versions.json",
+        "uploads/3801/versions.json",
         {"attachable_sgid": "sgid-1", "base_name": "new"},
     )
 
@@ -97,20 +97,20 @@ def test_upload_and_visibility_tools_are_registered_and_structured():
 
     client = Mock()
     client.get_account.return_value = {"id": "account-1"}
-    client.update_recording_visibility.return_value = {"id": "recording-1"}
+    client.update_recording_visibility.return_value = {"id": "201"}
     client.get_upload_versions.return_value = [{"action": "created"}]
 
     async def run():
         with patch.object(basecamp_fastmcp, "_get_basecamp_client", return_value=client):
             return (
                 await basecamp_fastmcp.get_account(),
-                await basecamp_fastmcp.update_recording_visibility("recording-1", False),
-                await basecamp_fastmcp.get_upload_versions("upload-1"),
+                await basecamp_fastmcp.update_recording_visibility("201", False),
+                await basecamp_fastmcp.get_upload_versions("3801"),
             )
 
     account, visibility, versions = asyncio.run(run())
     assert account == {"status": "success", "account": {"id": "account-1"}}
-    assert visibility == {"status": "success", "recording": {"id": "recording-1"}}
+    assert visibility == {"status": "success", "recording": {"id": "201"}}
     assert versions == {
         "status": "success", "versions": [{"action": "created"}], "count": 1
     }

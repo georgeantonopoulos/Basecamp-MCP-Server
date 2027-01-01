@@ -11,25 +11,25 @@ from mcp_server_cli import MCPServer
 def test_project_lifecycle_client_uses_documented_endpoints():
     client = BasecampClient.__new__(BasecampClient)
     created = MagicMock(status_code=201)
-    created.json.return_value = {"id": "project-1"}
+    created.json.return_value = {"id": "101"}
     updated = MagicMock(status_code=200)
-    updated.json.return_value = {"id": "project-1", "name": "Updated"}
+    updated.json.return_value = {"id": "101", "name": "Updated"}
     deleted = MagicMock(status_code=204)
 
     with patch.object(client, "post", return_value=created) as post:
-        assert client.create_project("New", "Description", "team") == {"id": "project-1"}
+        assert client.create_project("New", "Description", "team") == {"id": "101"}
     with patch.object(client, "put", return_value=updated) as put:
-        assert client.update_project("project-1", "Updated", "Description", "team", "2026-01-01", "2026-02-01") == {
-            "id": "project-1", "name": "Updated"
+        assert client.update_project("101", "Updated", "Description", "team", "2026-01-01", "2026-02-01") == {
+            "id": "101", "name": "Updated"
         }
     with patch.object(client, "delete", return_value=deleted) as delete:
-        assert client.trash_project("project-1") is True
+        assert client.trash_project("101") is True
 
     post.assert_called_once_with(
         "projects.json", {"name": "New", "description": "Description", "admissions": "team"}
     )
     put.assert_called_once_with(
-        "projects/project-1.json",
+        "projects/101.json",
         {
             "name": "Updated",
             "description": "Description",
@@ -37,32 +37,32 @@ def test_project_lifecycle_client_uses_documented_endpoints():
             "schedule_attributes": {"start_date": "2026-01-01", "end_date": "2026-02-01"},
         },
     )
-    delete.assert_called_once_with("projects/project-1.json")
+    delete.assert_called_once_with("projects/101.json")
 
 
 def test_people_client_uses_project_and_profile_endpoints():
     client = BasecampClient.__new__(BasecampClient)
     response = MagicMock(status_code=200)
-    response.json.return_value = {"people": [{"id": "person-1"}]}
+    response.json.return_value = {"people": [{"id": "501"}]}
 
     with patch.object(
         client,
         "_get_paginated_collection",
-        return_value=[{"id": "person-1"}, {"id": "person-2"}],
+        return_value=[{"id": "501"}, {"id": "502"}],
     ) as collect:
-        assert client.get_project_people("project-1") == [
-            {"id": "person-1"},
-            {"id": "person-2"},
+        assert client.get_project_people("101") == [
+            {"id": "501"},
+            {"id": "502"},
         ]
     with patch.object(client, "get", return_value=response) as get:
-        assert client.get_pingable_people() == {"people": [{"id": "person-1"}]}
-        assert client.get_person("person-1") == {"people": [{"id": "person-1"}]}
-        assert client.get_my_profile() == {"people": [{"id": "person-1"}]}
+        assert client.get_pingable_people() == {"people": [{"id": "501"}]}
+        assert client.get_person("501") == {"people": [{"id": "501"}]}
+        assert client.get_my_profile() == {"people": [{"id": "501"}]}
 
-    collect.assert_called_once_with("projects/project-1/people.json")
+    collect.assert_called_once_with("projects/101/people.json")
     assert [call.args[0] for call in get.call_args_list] == [
         "circles/people.json",
-        "people/person-1.json",
+        "people/501.json",
         "my/profile.json",
     ]
 
@@ -70,15 +70,15 @@ def test_people_client_uses_project_and_profile_endpoints():
 def test_update_project_people_sends_only_requested_operations():
     client = BasecampClient.__new__(BasecampClient)
     response = MagicMock(status_code=200)
-    response.json.return_value = {"granted": [{"id": "person-1"}]}
+    response.json.return_value = {"granted": [{"id": "501"}]}
 
     with patch.object(client, "put", return_value=response) as put:
-        result = client.update_project_people("project-1", grant=["person-1"], revoke=["person-2"])
+        result = client.update_project_people("101", grant=["501"], revoke=["502"])
 
-    assert result == {"granted": [{"id": "person-1"}]}
+    assert result == {"granted": [{"id": "501"}]}
     put.assert_called_once_with(
-        "projects/project-1/people/users.json",
-        {"grant": ["person-1"], "revoke": ["person-2"]},
+        "projects/101/people/users.json",
+        {"grant": ["501"], "revoke": ["502"]},
     )
 
 
@@ -95,34 +95,34 @@ def test_project_and_people_tools_are_registered_in_both_servers():
 
 def test_project_and_people_wrappers_return_structured_results():
     client = Mock()
-    client.create_project.return_value = {"id": "project-1"}
-    client.update_project.return_value = {"id": "project-1"}
+    client.create_project.return_value = {"id": "101"}
+    client.update_project.return_value = {"id": "101"}
     client.trash_project.return_value = True
-    client.get_project_people.return_value = [{"id": "person-1"}]
-    client.update_project_people.return_value = {"granted": [{"id": "person-1"}]}
-    client.get_pingable_people.return_value = [{"id": "person-1"}]
-    client.get_person.return_value = {"id": "person-1"}
-    client.get_my_profile.return_value = {"id": "person-1"}
+    client.get_project_people.return_value = [{"id": "501"}]
+    client.update_project_people.return_value = {"granted": [{"id": "501"}]}
+    client.get_pingable_people.return_value = [{"id": "501"}]
+    client.get_person.return_value = {"id": "501"}
+    client.get_my_profile.return_value = {"id": "501"}
 
     async def run():
         with patch.object(basecamp_fastmcp, "_get_basecamp_client", return_value=client):
             return (
                 await basecamp_fastmcp.create_project("New"),
-                await basecamp_fastmcp.update_project("project-1", "Updated"),
-                await basecamp_fastmcp.trash_project("project-1"),
-                await basecamp_fastmcp.get_project_people("project-1"),
-                await basecamp_fastmcp.update_project_people("project-1", grant=["person-1"]),
+                await basecamp_fastmcp.update_project("101", "Updated"),
+                await basecamp_fastmcp.trash_project("101"),
+                await basecamp_fastmcp.get_project_people("101"),
+                await basecamp_fastmcp.update_project_people("101", grant=["501"]),
                 await basecamp_fastmcp.get_pingable_people(),
-                await basecamp_fastmcp.get_person("person-1"),
+                await basecamp_fastmcp.get_person("501"),
                 await basecamp_fastmcp.get_my_profile(),
             )
 
     results = asyncio.run(run())
-    assert results[0]["project"] == {"id": "project-1"}
-    assert results[1]["project"] == {"id": "project-1"}
+    assert results[0]["project"] == {"id": "101"}
+    assert results[1]["project"] == {"id": "101"}
     assert results[2]["status"] == "success"
-    assert results[3] == {"status": "success", "people": [{"id": "person-1"}], "count": 1}
-    assert results[4]["result"] == {"granted": [{"id": "person-1"}]}
-    assert results[5]["people"] == [{"id": "person-1"}]
-    assert results[6]["person"] == {"id": "person-1"}
-    assert results[7]["person"] == {"id": "person-1"}
+    assert results[3] == {"status": "success", "people": [{"id": "501"}], "count": 1}
+    assert results[4]["result"] == {"granted": [{"id": "501"}]}
+    assert results[5]["people"] == [{"id": "501"}]
+    assert results[6]["person"] == {"id": "501"}
+    assert results[7]["person"] == {"id": "501"}

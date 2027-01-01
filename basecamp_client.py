@@ -5,6 +5,11 @@ from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 from dotenv import load_dotenv
+from urllib3.exceptions import LocationParseError
+from urllib3.util import parse_url
+
+import local_files
+from id_checks import accepts_id_list, checked_ids, require_date, require_safe_endpoint
 
 
 # Keep API calls bounded so an unavailable Basecamp endpoint cannot hang an
@@ -25,6 +30,29 @@ def _is_basecamp_api_host(host):
     subdomain keeps the OAuth Bearer token from leaking off-platform.
     """
     return host == "basecampapi.com" or host.endswith(".basecampapi.com")
+
+
+def _https_host(url):
+    """The host ``requests`` would contact for an https URL, or None to refuse.
+
+    ``urllib.parse`` and ``requests`` read some addresses differently (a
+    backslash ends the host for ``requests`` only), so a URL is checked with the
+    parser that will send it, and ambiguous ones are refused outright.
+    """
+    if not isinstance(url, str) or any(c == "\\" or not c.isprintable() for c in url):
+        return None
+    try:
+        parts = parse_url(url)
+    except LocationParseError:
+        return None
+    if parts.scheme != "https" or parts.auth is not None:
+        return None
+    return parts.host
+
+
+def _is_basecamp_api_url(url):
+    host = _https_host(url)
+    return host is not None and _is_basecamp_api_host(host)
 
 
 def _read_capped_body(response, max_bytes, kind):
@@ -65,6 +93,7 @@ def _read_capped_body(response, max_bytes, kind):
     return b"".join(chunks), total
 
 
+@checked_ids
 class BasecampClient:
     """
     Client for interacting with Basecamp 3 API using Basic Authentication or OAuth 2.0.
@@ -137,6 +166,7 @@ class BasecampClient:
 
     def get(self, endpoint, params=None):
         """Make a GET request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.get(
             url,
@@ -187,11 +217,7 @@ class BasecampClient:
             if not page_items or (not next_url and 'rel="next"' not in link_header):
                 return all_items
             if next_url:
-                next_url_parts = urlparse(next_url)
-                if (
-                    next_url_parts.scheme != "https"
-                    or not _is_basecamp_api_host(next_url_parts.hostname or "")
-                ):
+                if not _is_basecamp_api_url(next_url):
                     raise Exception(
                         "Refusing to follow pagination link outside Basecamp API"
                     )
@@ -234,11 +260,7 @@ class BasecampClient:
                     f"Failed to get collection: pagination exceeded {self.MAX_PAGES} pages"
                 )
 
-            next_url_parts = urlparse(next_url)
-            if (
-                next_url_parts.scheme != "https"
-                or not _is_basecamp_api_host(next_url_parts.hostname or "")
-            ):
+            if not _is_basecamp_api_url(next_url):
                 raise Exception("Refusing to follow pagination link outside Basecamp API")
 
             response = requests.get(
@@ -251,6 +273,7 @@ class BasecampClient:
 
     def post(self, endpoint, data=None):
         """Make a POST request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.post(
             url,
@@ -262,6 +285,7 @@ class BasecampClient:
 
     def put(self, endpoint, data=None):
         """Make a PUT request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.put(
             url,
@@ -273,6 +297,7 @@ class BasecampClient:
 
     def delete(self, endpoint):
         """Make a DELETE request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.delete(
             url,
@@ -283,6 +308,7 @@ class BasecampClient:
 
     def patch(self, endpoint, data=None):
         """Make a PATCH request to the Basecamp API."""
+        require_safe_endpoint(endpoint)
         url = f"{self.base_url}/{endpoint}"
         return requests.patch(
             url,
@@ -1052,20 +1078,17 @@ class BasecampClient:
         extension = os.path.splitext(file_path)[1].lower()
         if extension not in allowed_extensions:
             raise ValueError("logo must be PNG, JPEG, GIF, WebP, AVIF, or HEIC")
-        file_size = os.path.getsize(file_path)
-        if file_size > 5 * 1024 * 1024:
-            raise ValueError("logo must not exceed 5 MB")
+        logo = local_files.read_for_upload(file_path, max_bytes=5 * 1024 * 1024)
         content_type = mimetypes.guess_type(file_path)[0] or "application/octet-stream"
         headers = self.headers.copy()
         headers.pop("Content-Type", None)
-        with open(file_path, "rb") as logo:
-            response = requests.put(
-                f"{self.base_url}/account/logo.json",
-                auth=self.auth,
-                headers=headers,
-                files={"logo": (os.path.basename(file_path), logo, content_type)},
-                timeout=DEFAULT_REQUEST_TIMEOUT,
-            )
+        response = requests.put(
+            f"{self.base_url}/account/logo.json",
+            auth=self.auth,
+            headers=headers,
+            files={"logo": (os.path.basename(file_path), logo, content_type)},
+            timeout=DEFAULT_REQUEST_TIMEOUT,
+        )
         if response.status_code == 204:
             return True
         raise Exception(
@@ -1195,11 +1218,7 @@ class BasecampClient:
                 raise Exception(
                     f"Failed to get person timeline: pagination exceeded {self.MAX_PAGES} pages"
                 )
-            next_url_parts = urlparse(next_url)
-            if (
-                next_url_parts.scheme != "https"
-                or not _is_basecamp_api_host(next_url_parts.hostname or "")
-            ):
+            if not _is_basecamp_api_url(next_url):
                 raise Exception("Refusing to follow pagination link outside Basecamp API")
             response = requests.get(
                 next_url,
@@ -2142,6 +2161,7 @@ class BasecampClient:
 
     def get_schedule_entry_occurrence(self, project_id, entry_id, date):
         """Get one occurrence of a recurring schedule entry."""
+        require_date("date", date)
         response = self.get(
             f"buckets/{project_id}/schedule_entries/{entry_id}/occurrences/{date}.json"
         )
@@ -2723,8 +2743,7 @@ class BasecampClient:
     # New methods for additional Basecamp API functionality
     def create_attachment(self, file_path, name, content_type="application/octet-stream"):
         """Upload an attachment and return the attachable sgid."""
-        with open(file_path, "rb") as f:
-            data = f.read()
+        data = local_files.read_for_upload(file_path)
 
         headers = self.headers.copy()
         headers["Content-Type"] = content_type
@@ -2811,6 +2830,7 @@ class BasecampClient:
         endpoint = f"buckets/{project_id}/vaults/{vault_id}/vaults.json"
         return self._get_paginated_collection(endpoint)
 
+    @accepts_id_list("project_id")  # Basecamp takes "1,2" as the bucket filter
     def get_recordings(self, recording_type, project_id=None, status="active",
                        sort="created_at", direction="desc"):
         """List recordings of one supported type across a project or account."""
@@ -3065,15 +3085,10 @@ class BasecampClient:
                 f"Upload {upload_id} has no download_url; not a downloadable file"
             )
 
-        parsed_download_url = urlparse(download_url)
-        if (
-            parsed_download_url.scheme != "https"
-            or not parsed_download_url.hostname
-            or not _is_basecamp_api_host(parsed_download_url.hostname)
-        ):
+        if not _is_basecamp_api_url(download_url):
             raise Exception(
                 "Refusing to download upload from non-basecampapi host: "
-                f"{parsed_download_url.hostname!r}"
+                f"{_https_host(download_url)!r}"
             )
 
         byte_size = meta.get("byte_size")
@@ -3149,16 +3164,12 @@ class BasecampClient:
         if not download_url:
             raise Exception("download_url is required")
 
-        parsed_initial = urlparse(download_url)
-        if (
-            parsed_initial.scheme != "https"
-            or not parsed_initial.hostname
-            or not _is_basecamp_api_host(parsed_initial.hostname)
-        ):
+        if not _is_basecamp_api_url(download_url):
             raise Exception(
                 "Refusing to download from non-basecampapi host: "
-                f"{parsed_initial.hostname!r}"
+                f"{_https_host(download_url)!r}"
             )
+        parsed_initial = urlparse(download_url)
 
         # Early reject when the caller passes the advertised byte_size from
         # content_attachments[]: avoids burning bandwidth for huge files.
@@ -3176,7 +3187,9 @@ class BasecampClient:
         current_url = download_url
         max_hops = 5
         for _ in range(max_hops):
-            host = urlparse(current_url).hostname or ""
+            host = _https_host(current_url)
+            if host is None:
+                raise Exception("Refusing to follow an unsafe attachment redirect")
             is_basecamp_host = _is_basecamp_api_host(host)
 
             request_headers = dict(self.headers)

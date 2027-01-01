@@ -112,6 +112,9 @@ def build_oauth_app(server, provider, public_url: str, host: str):
 def run_app(app, host: str, port: int) -> None:
     import uvicorn
 
+    import local_files
+
+    local_files.refuse_local_files()
     # The session manager's background tasks start with the Starlette app's lifespan,
     # which uvicorn still drives through the wrapper.
     uvicorn.run(app, host=host, port=port, log_level="warning")

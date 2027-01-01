@@ -55,6 +55,8 @@ only-include = [
     "basecamp_oauth.py",
     "basecamp_retrieval_mcp.py",
     "basecamp_tool_retrieval.py",
+    "id_checks.py",
+    "local_files.py",
     "payload_shaping.py",
     "recording_utils.py",
     "search_utils.py",
@@ -69,6 +71,8 @@ only-include = [
 "basecamp_oauth.py" = "basecamp_oauth.py"
 "basecamp_retrieval_mcp.py" = "basecamp_retrieval_mcp.py"
 "basecamp_tool_retrieval.py" = "basecamp_tool_retrieval.py"
+"id_checks.py" = "id_checks.py"
+"local_files.py" = "local_files.py"
 "payload_shaping.py" = "payload_shaping.py"
 "recording_utils.py" = "recording_utils.py"
 "search_utils.py" = "search_utils.py"
@@ -84,6 +88,8 @@ only-include = [
     "basecamp_oauth.py",
     "basecamp_retrieval_mcp.py",
     "basecamp_tool_retrieval.py",
+    "id_checks.py",
+    "local_files.py",
     "payload_shaping.py",
     "recording_utils.py",
     "search_utils.py",

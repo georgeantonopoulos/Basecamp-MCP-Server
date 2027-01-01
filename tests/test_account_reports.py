@@ -36,32 +36,32 @@ def test_account_report_client_uses_documented_endpoints():
 def test_everything_clients_use_cross_project_routes_and_filters():
     client = BasecampClient.__new__(BasecampClient)
     with patch.object(client, "_get_everything_collection", side_effect=[
-        [{"id": "message-1"}], [{"id": "comment-1"}], [{"id": "checkin-1"}],
+        [{"id": "message-1"}], [{"id": "1401"}], [{"id": "checkin-1"}],
         [{"id": "forward-1"}], [{"id": "file-1"}], [{"bucket": {"id": "p1"}}],
         [{"bucket": {"id": "p2"}}],
     ]) as fetch:
         assert client.get_everything_messages() == [{"id": "message-1"}]
-        assert client.get_everything_comments(10) == [{"id": "comment-1"}]
+        assert client.get_everything_comments(10) == [{"id": "1401"}]
         assert client.get_everything_checkins() == [{"id": "checkin-1"}]
         assert client.get_everything_forwards() == [{"id": "forward-1"}]
-        assert client.get_everything_files(25, "pdfs", ["person-1"]) == [{"id": "file-1"}]
-        assert client.get_everything_todos("overdue", 50, ["person-1"], "with") == [{"bucket": {"id": "p1"}}]
-        assert client.get_everything_cards("not_now", 50, ["person-2"], "without") == [{"bucket": {"id": "p2"}}]
+        assert client.get_everything_files(25, "pdfs", ["501"]) == [{"id": "file-1"}]
+        assert client.get_everything_todos("overdue", 50, ["501"], "with") == [{"bucket": {"id": "p1"}}]
+        assert client.get_everything_cards("not_now", 50, ["502"], "without") == [{"bucket": {"id": "p2"}}]
 
     assert fetch.call_args_list[0].args == ("messages.json",)
     assert fetch.call_args_list[0].kwargs == {"limit": 100, "page": None}
     assert fetch.call_args_list[1].args == ("comments.json",)
     assert fetch.call_args_list[1].kwargs == {"limit": 10, "page": None}
     assert fetch.call_args_list[4].args == ("files.json",)
-    assert fetch.call_args_list[4].kwargs == {"limit": 25, "page": None, "params": {"kind": "pdfs", "people_ids[]": ["person-1"]}}
+    assert fetch.call_args_list[4].kwargs == {"limit": 25, "page": None, "params": {"kind": "pdfs", "people_ids[]": ["501"]}}
     assert fetch.call_args_list[5].args == ("todos/overdue.json",)
     assert fetch.call_args_list[5].kwargs == {
-        "limit": 50, "page": None, "params": {"assignee_ids[]": ["person-1"], "due": "with"}
+        "limit": 50, "page": None, "params": {"assignee_ids[]": ["501"], "due": "with"}
     }
     assert fetch.call_args_list[6].args == ("cards/not_now.json",)
     assert fetch.call_args_list[6].kwargs == {
         "limit": 50, "page": None,
-        "params": {"assignee_ids[]": ["person-2"], "due": "without"},
+        "params": {"assignee_ids[]": ["502"], "due": "without"},
     }
 
 
@@ -86,18 +86,18 @@ def test_projects_and_people_follow_pagination_links():
     client.auth = None
     client.headers = {"User-Agent": "test"}
     projects_page_1 = MagicMock(status_code=200, links={"next": {"url": "https://3.basecampapi.com/6164391/projects"}})
-    projects_page_1.json.return_value = [{"id": "project-1"}]
+    projects_page_1.json.return_value = [{"id": "101"}]
     people_page_1 = MagicMock(status_code=200, links={"next": {"url": "https://3.basecampapi.com/6164391/people"}})
-    people_page_1.json.return_value = [{"id": "person-1"}]
+    people_page_1.json.return_value = [{"id": "501"}]
     projects_page_2 = MagicMock(status_code=200, links={})
-    projects_page_2.json.return_value = [{"id": "project-2"}]
+    projects_page_2.json.return_value = [{"id": "102"}]
     people_page_2 = MagicMock(status_code=200, links={})
-    people_page_2.json.return_value = [{"id": "person-2"}]
+    people_page_2.json.return_value = [{"id": "502"}]
 
     with patch.object(client, "get", side_effect=[projects_page_1, people_page_1]):
         with patch("basecamp_client.requests.get", side_effect=[projects_page_2, people_page_2]):
-            assert client.get_projects() == [{"id": "project-1"}, {"id": "project-2"}]
-            assert client.get_people() == [{"id": "person-1"}, {"id": "person-2"}]
+            assert client.get_projects() == [{"id": "101"}, {"id": "102"}]
+            assert client.get_people() == [{"id": "501"}, {"id": "502"}]
 
 
 def test_timeline_clients_use_account_project_and_person_routes():
@@ -108,17 +108,17 @@ def test_timeline_clients_use_account_project_and_person_routes():
     project_response.json.return_value = [{"id": "event-2"}]
     person_response = MagicMock(status_code=200, links={})
     person_response.json.return_value = {
-        "person": {"id": "person-1"}, "events": [{"id": "event-3"}]
+        "person": {"id": "501"}, "events": [{"id": "event-3"}]
     }
 
     with patch.object(client, "get", side_effect=[account_response, project_response, person_response]) as get:
         assert client.get_timeline(5) == [{"id": "event-1"}]
-        assert client.get_project_timeline("project-1", 5) == [{"id": "event-2"}]
-        assert client.get_person_timeline("person-1", 5)["events"] == [{"id": "event-3"}]
+        assert client.get_project_timeline("101", 5) == [{"id": "event-2"}]
+        assert client.get_person_timeline("501", 5)["events"] == [{"id": "event-3"}]
 
     assert get.call_args_list[0].args == ("reports/progress.json",)
-    assert get.call_args_list[1].args == ("projects/project-1/timeline.json",)
-    assert get.call_args_list[2].args == ("reports/users/progress/person-1.json",)
+    assert get.call_args_list[1].args == ("projects/101/timeline.json",)
+    assert get.call_args_list[2].args == ("reports/users/progress/501.json",)
 
 
 def test_everything_limit_stops_link_following_at_the_requested_count():
@@ -221,7 +221,7 @@ def test_person_timeline_stops_repeating_next_pages():
         with patch.object(client, "get", return_value=response):
             with patch("basecamp_client.requests.get", return_value=response) as next_get:
                 try:
-                    client.get_person_timeline("person-1", limit=None)
+                    client.get_person_timeline("501", limit=None)
                 except Exception as exc:
                     assert "pagination exceeded 2 pages" in str(exc)
                 else:
@@ -233,24 +233,24 @@ def test_person_timeline_stops_repeating_next_pages():
 def test_lineup_marker_clients_use_account_routes():
     client = BasecampClient.__new__(BasecampClient)
     listing = MagicMock(status_code=200, links={})
-    listing.json.return_value = [{"id": "marker-1"}]
+    listing.json.return_value = [{"id": "1201"}]
     created = MagicMock(status_code=201)
     updated = MagicMock(status_code=200)
     deleted = MagicMock(status_code=204)
 
-    with patch.object(client, "_get_paginated_collection", return_value=[{"id": "marker-1"}]) as collect:
-        assert client.get_lineup_markers() == [{"id": "marker-1"}]
+    with patch.object(client, "_get_paginated_collection", return_value=[{"id": "1201"}]) as collect:
+        assert client.get_lineup_markers() == [{"id": "1201"}]
     with patch.object(client, "post", return_value=created) as post:
         assert client.create_lineup_marker("Launch", "2026-09-01") is True
     with patch.object(client, "put", return_value=updated) as put:
-        assert client.update_lineup_marker("marker-1", date="2026-09-02") is True
+        assert client.update_lineup_marker("1201", date="2026-09-02") is True
     with patch.object(client, "delete", return_value=deleted) as delete:
-        assert client.delete_lineup_marker("marker-1") is True
+        assert client.delete_lineup_marker("1201") is True
 
     collect.assert_called_once_with("lineup/markers.json")
     post.assert_called_once_with("lineup/markers.json", {"name": "Launch", "date": "2026-09-01"})
-    put.assert_called_once_with("lineup/markers/marker-1.json", {"date": "2026-09-02"})
-    delete.assert_called_once_with("lineup/markers/marker-1.json")
+    put.assert_called_once_with("lineup/markers/1201.json", {"date": "2026-09-02"})
+    delete.assert_called_once_with("lineup/markers/1201.json")
 
 
 def test_question_reminders_are_paginated_and_can_be_bounded():
@@ -282,16 +282,16 @@ def test_assignment_priority_client_uses_documented_endpoints():
     response = MagicMock(status_code=204)
 
     with patch.object(client, "post", return_value=response) as post:
-        assert client.prioritize_assignment("recording-1") is True
-        assert client.reorder_priority("recording-1", 2) is True
+        assert client.prioritize_assignment("201") is True
+        assert client.reorder_priority("201", 2) is True
     with patch.object(client, "delete", return_value=response) as delete:
-        assert client.deprioritize_assignment("recording-1") is True
+        assert client.deprioritize_assignment("201") is True
 
-    assert post.call_args_list[0].args == ("my/priorities.json", {"id": "recording-1"})
+    assert post.call_args_list[0].args == ("my/priorities.json", {"id": "201"})
     assert post.call_args_list[1].args == (
-        "my/priority_moves.json", {"source_id": "recording-1", "position": 2}
+        "my/priority_moves.json", {"source_id": "201", "position": 2}
     )
-    delete.assert_called_once_with("my/priorities/recording-1.json")
+    delete.assert_called_once_with("my/priorities/201.json")
 
 
 def test_due_assignments_rejects_unknown_scope():
@@ -334,7 +334,7 @@ def test_account_report_tools_return_structured_results():
     client.deprioritize_assignment.return_value = True
     client.reorder_priority.return_value = True
     client.get_everything_messages.return_value = [{"id": "message-1"}]
-    client.get_everything_comments.return_value = [{"id": "comment-1"}]
+    client.get_everything_comments.return_value = [{"id": "1401"}]
     client.get_everything_checkins.return_value = [{"id": "checkin-1"}]
     client.get_everything_forwards.return_value = [{"id": "forward-1"}]
     client.get_everything_files.return_value = [{"id": "file-1"}]
@@ -343,9 +343,9 @@ def test_account_report_tools_return_structured_results():
     client.get_timeline.return_value = [{"id": "event-1"}]
     client.get_project_timeline.return_value = [{"id": "event-2"}]
     client.get_person_timeline.return_value = {
-        "person": {"id": "person-1"}, "events": [{"id": "event-3"}]
+        "person": {"id": "501"}, "events": [{"id": "event-3"}]
     }
-    client.get_lineup_markers.return_value = [{"id": "marker-1"}]
+    client.get_lineup_markers.return_value = [{"id": "1201"}]
     client.create_lineup_marker.return_value = True
     client.update_lineup_marker.return_value = True
     client.delete_lineup_marker.return_value = True
@@ -359,23 +359,23 @@ def test_account_report_tools_return_structured_results():
                 await basecamp_fastmcp.get_overdue_todos(),
                 await basecamp_fastmcp.get_upcoming_schedule("2026-08-28", "2026-09-04"),
                 await basecamp_fastmcp.get_question_reminders(5),
-                await basecamp_fastmcp.prioritize_assignment("recording-1"),
-                await basecamp_fastmcp.deprioritize_assignment("recording-1"),
-                await basecamp_fastmcp.reorder_priority("recording-1", 1),
+                await basecamp_fastmcp.prioritize_assignment("201"),
+                await basecamp_fastmcp.deprioritize_assignment("201"),
+                await basecamp_fastmcp.reorder_priority("201", 1),
                 await basecamp_fastmcp.get_everything_messages(5),
                 await basecamp_fastmcp.get_everything_comments(5),
                 await basecamp_fastmcp.get_everything_checkins(5),
                 await basecamp_fastmcp.get_everything_forwards(5),
-                await basecamp_fastmcp.get_everything_files(5, "pdfs", ["person-1"]),
-                await basecamp_fastmcp.get_everything_todos("overdue", 5, ["person-1"], "with"),
-                await basecamp_fastmcp.get_everything_cards("not_now", 5, ["person-1"], "without"),
+                await basecamp_fastmcp.get_everything_files(5, "pdfs", ["501"]),
+                await basecamp_fastmcp.get_everything_todos("overdue", 5, ["501"], "with"),
+                await basecamp_fastmcp.get_everything_cards("not_now", 5, ["501"], "without"),
                 await basecamp_fastmcp.get_timeline(5),
-                await basecamp_fastmcp.get_project_timeline("project-1", 5),
-                await basecamp_fastmcp.get_person_timeline("person-1", 5),
+                await basecamp_fastmcp.get_project_timeline("101", 5),
+                await basecamp_fastmcp.get_person_timeline("501", 5),
                 await basecamp_fastmcp.get_lineup_markers(),
                 await basecamp_fastmcp.create_lineup_marker("Launch", "2026-09-01"),
-                await basecamp_fastmcp.update_lineup_marker("marker-1", date="2026-09-02"),
-                await basecamp_fastmcp.delete_lineup_marker("marker-1"),
+                await basecamp_fastmcp.update_lineup_marker("1201", date="2026-09-02"),
+                await basecamp_fastmcp.delete_lineup_marker("1201"),
             )
 
     assignments, completed, due, overdue, upcoming, reminders, prioritized, deprioritized, reordered, messages, comments, checkins, forwards, files, todos, cards, timeline, project_timeline, person_timeline, markers, marker_created, marker_updated, marker_deleted = asyncio.run(run())
@@ -393,7 +393,7 @@ def test_account_report_tools_return_structured_results():
     assert deprioritized == {"status": "success", "message": "Assignment deprioritized"}
     assert reordered == {"status": "success", "message": "Assignment priority reordered"}
     assert messages["count"] == 1
-    assert comments["comments"] == [{"id": "comment-1"}]
+    assert comments["comments"] == [{"id": "1401"}]
     assert checkins["checkins"] == [{"id": "checkin-1"}]
     assert forwards["forwards"] == [{"id": "forward-1"}]
     assert files["files"] == [{"id": "file-1"}]

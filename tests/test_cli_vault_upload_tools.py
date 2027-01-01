@@ -31,7 +31,7 @@ def test_cli_routes_vault_and_upload_reads(mock_get_token, mock_auth):
     with patch.object(BasecampClient, "get_recordings", return_value=[{"id": "vault-2"}]) as get_recordings:
         result = server._execute_tool(
             "get_recordings",
-            {"recording_type": "Vault", "project_id": "project-1"},
+            {"recording_type": "Vault", "project_id": "101"},
         )
 
     assert result == {
@@ -41,7 +41,7 @@ def test_cli_routes_vault_and_upload_reads(mock_get_token, mock_auth):
     }
     get_recordings.assert_called_once_with(
         "Vault",
-        "project-1",
+        "101",
         "active",
         "created_at",
         "desc",
@@ -59,7 +59,7 @@ def test_cli_routes_vault_and_upload_reads(mock_get_token, mock_auth):
             "get_recordings",
             {
                 "recording_type": "Document",
-                "project_id": "project-1",
+                "project_id": "101",
                 "query": "16:9",
                 "compact": True,
             },
@@ -74,7 +74,7 @@ def test_cli_routes_vault_and_upload_reads(mock_get_token, mock_auth):
     with patch.object(BasecampClient, "get_vaults", return_value=[{"id": "vault-2"}]) as get_vaults:
         result = server._execute_tool(
             "get_vaults",
-            {"project_id": "project-1", "vault_id": "vault-1"},
+            {"project_id": "101", "vault_id": "vault-1"},
         )
 
     assert result == {
@@ -82,12 +82,12 @@ def test_cli_routes_vault_and_upload_reads(mock_get_token, mock_auth):
         "vaults": [{"id": "vault-2"}],
         "count": 1,
     }
-    get_vaults.assert_called_once_with("project-1", "vault-1")
+    get_vaults.assert_called_once_with("101", "vault-1")
 
     with patch.object(BasecampClient, "get_uploads", return_value=[{"id": "upload-1"}]) as get_uploads:
         result = server._execute_tool(
             "get_uploads",
-            {"project_id": "project-1", "vault_id": "vault-2"},
+            {"project_id": "101", "vault_id": "vault-2"},
         )
 
     assert result == {
@@ -95,16 +95,16 @@ def test_cli_routes_vault_and_upload_reads(mock_get_token, mock_auth):
         "uploads": [{"id": "upload-1"}],
         "count": 1,
     }
-    get_uploads.assert_called_once_with("project-1", "vault-2")
+    get_uploads.assert_called_once_with("101", "vault-2")
 
     with patch.object(BasecampClient, "get_upload", return_value={"id": "upload-1"}) as get_upload:
         result = server._execute_tool(
             "get_upload",
-            {"project_id": "project-1", "upload_id": "upload-1"},
+            {"project_id": "101", "upload_id": "upload-1"},
         )
 
     assert result == {"status": "success", "upload": {"id": "upload-1"}}
-    get_upload.assert_called_once_with("project-1", "upload-1")
+    get_upload.assert_called_once_with("101", "upload-1")
 
 
 def test_client_collection_reads_follow_basecamp_next_links():
@@ -119,14 +119,14 @@ def test_client_collection_reads_follow_basecamp_next_links():
 
     with patch.object(client, "get", return_value=first) as first_get:
         with patch("basecamp_client.requests.get", return_value=second) as next_get:
-            result = client.get_recordings("Vault", "project-1")
+            result = client.get_recordings("Vault", "101")
 
     assert result == [{"id": "one"}, {"id": "two"}]
     first_get.assert_called_once_with(
         "projects/recordings.json",
         params={
             "type": "Vault",
-            "bucket": "project-1",
+            "bucket": "101",
             "status": "active",
             "sort": "created_at",
             "direction": "desc",

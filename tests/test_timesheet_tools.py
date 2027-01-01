@@ -11,20 +11,20 @@ from mcp_server_cli import MCPServer
 def test_timesheet_report_uses_documented_filters():
     client = BasecampClient.__new__(BasecampClient)
     response = MagicMock(status_code=200)
-    response.json.return_value = [{"id": "entry-1"}]
+    response.json.return_value = [{"id": "1301"}]
 
     with patch.object(client, "get", return_value=response) as get:
         assert client.get_timesheet_report(
-            "2026-08-01", "2026-08-28", "person-1", "project-1"
-        ) == [{"id": "entry-1"}]
+            "2026-08-01", "2026-08-28", "501", "101"
+        ) == [{"id": "1301"}]
 
     get.assert_called_once_with(
         "reports/timesheet.json",
         params={
             "start_date": "2026-08-01",
             "end_date": "2026-08-28",
-            "person_id": "person-1",
-            "bucket_id": "project-1",
+            "person_id": "501",
+            "bucket_id": "101",
         },
     )
 
@@ -42,58 +42,58 @@ def test_timesheet_report_requires_both_dates():
 def test_timesheet_collection_routes_use_pagination_helper():
     client = BasecampClient.__new__(BasecampClient)
     with patch.object(client, "_get_paginated_collection", return_value=[{"id": "e"}]) as collect:
-        assert client.get_project_timesheet("project-1", 25, 2) == [{"id": "e"}]
-        assert client.get_recording_timesheet("recording-1", 10) == [{"id": "e"}]
+        assert client.get_project_timesheet("101", 25, 2) == [{"id": "e"}]
+        assert client.get_recording_timesheet("201", 10) == [{"id": "e"}]
 
-    assert collect.call_args_list[0].args == ("projects/project-1/timesheet.json",)
+    assert collect.call_args_list[0].args == ("projects/101/timesheet.json",)
     assert collect.call_args_list[0].kwargs == {"limit": 25, "page": 2}
-    assert collect.call_args_list[1].args == ("recordings/recording-1/timesheet.json",)
+    assert collect.call_args_list[1].args == ("recordings/201/timesheet.json",)
     assert collect.call_args_list[1].kwargs == {"limit": 10, "page": None}
 
 
 def test_timesheet_entry_client_uses_canonical_flat_routes_and_payloads():
     client = BasecampClient.__new__(BasecampClient)
     get_response = MagicMock(status_code=200)
-    get_response.json.return_value = {"id": "entry-1"}
+    get_response.json.return_value = {"id": "1301"}
     created_response = MagicMock(status_code=201)
-    created_response.json.return_value = {"id": "entry-1", "hours": "1:30"}
+    created_response.json.return_value = {"id": "1301", "hours": "1:30"}
     updated_response = MagicMock(status_code=200)
-    updated_response.json.return_value = {"id": "entry-1", "hours": "2.5"}
+    updated_response.json.return_value = {"id": "1301", "hours": "2.5"}
     deleted_response = MagicMock(status_code=204)
 
     with patch.object(client, "get", return_value=get_response) as get:
-        assert client.get_timesheet_entry("entry-1") == {"id": "entry-1"}
+        assert client.get_timesheet_entry("1301") == {"id": "1301"}
     with patch.object(client, "post", return_value=created_response) as post:
         assert client.create_timesheet_entry(
-            "recording-1", "2026-08-28", "1:30", "Prep", "person-1"
+            "201", "2026-08-28", "1:30", "Prep", "501"
         )["hours"] == "1:30"
     with patch.object(client, "put", return_value=updated_response) as put:
-        assert client.update_timesheet_entry("entry-1", hours="2.5")["hours"] == "2.5"
+        assert client.update_timesheet_entry("1301", hours="2.5")["hours"] == "2.5"
     with patch.object(client, "delete", return_value=deleted_response) as delete:
-        assert client.delete_timesheet_entry("entry-1") is True
+        assert client.delete_timesheet_entry("1301") is True
 
-    get.assert_called_once_with("timesheet_entries/entry-1.json")
+    get.assert_called_once_with("timesheet_entries/1301.json")
     post.assert_called_once_with(
-        "recordings/recording-1/timesheet/entries.json",
+        "recordings/201/timesheet/entries.json",
         {
             "date": "2026-08-28",
             "hours": "1:30",
             "description": "Prep",
-            "person_id": "person-1",
+            "person_id": "501",
         },
     )
     put.assert_called_once_with(
-        "timesheet_entries/entry-1.json", {"hours": "2.5"}
+        "timesheet_entries/1301.json", {"hours": "2.5"}
     )
-    delete.assert_called_once_with("timesheet_entries/entry-1.json")
+    delete.assert_called_once_with("timesheet_entries/1301.json")
 
 
 def test_timesheet_mutations_validate_required_fields():
     client = BasecampClient.__new__(BasecampClient)
     for call in (
-        lambda: client.create_timesheet_entry("recording-1", "", "1.0"),
-        lambda: client.create_timesheet_entry("recording-1", "2026-08-28", ""),
-        lambda: client.update_timesheet_entry("entry-1"),
+        lambda: client.create_timesheet_entry("201", "", "1.0"),
+        lambda: client.create_timesheet_entry("201", "2026-08-28", ""),
+        lambda: client.update_timesheet_entry("1301"),
     ):
         try:
             call()
@@ -121,27 +121,27 @@ def test_timesheet_tools_are_registered_in_both_servers():
 
 def test_timesheet_wrappers_return_structured_results_and_validate_input():
     client = Mock()
-    client.get_timesheet_report.return_value = [{"id": "entry-1"}]
-    client.get_project_timesheet.return_value = [{"id": "entry-2"}]
-    client.create_timesheet_entry.return_value = {"id": "entry-3"}
+    client.get_timesheet_report.return_value = [{"id": "1301"}]
+    client.get_project_timesheet.return_value = [{"id": "1302"}]
+    client.create_timesheet_entry.return_value = {"id": "1303"}
     client.delete_timesheet_entry.return_value = True
 
     async def run():
         with patch.object(basecamp_fastmcp, "_get_basecamp_client", return_value=client):
             return (
                 await basecamp_fastmcp.get_timesheet_report("2026-08-01", "2026-08-28"),
-                await basecamp_fastmcp.get_project_timesheet("project-1"),
+                await basecamp_fastmcp.get_project_timesheet("101"),
                 await basecamp_fastmcp.create_timesheet_entry(
-                    "recording-1", "2026-08-28", "1.5"
+                    "201", "2026-08-28", "1.5"
                 ),
-                await basecamp_fastmcp.delete_timesheet_entry("entry-3"),
+                await basecamp_fastmcp.delete_timesheet_entry("1303"),
             )
 
     report, project, created, deleted = asyncio.run(run())
-    assert report == {"status": "success", "entries": [{"id": "entry-1"}], "count": 1}
-    assert project == {"status": "success", "entries": [{"id": "entry-2"}], "count": 1}
+    assert report == {"status": "success", "entries": [{"id": "1301"}], "count": 1}
+    assert project == {"status": "success", "entries": [{"id": "1302"}], "count": 1}
     assert created == {
-        "status": "success", "entry": {"id": "entry-3"}, "message": "Timesheet entry created"
+        "status": "success", "entry": {"id": "1303"}, "message": "Timesheet entry created"
     }
     assert deleted == {"status": "success", "message": "Timesheet entry deleted"}
 

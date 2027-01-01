@@ -16,6 +16,7 @@ from basecamp_client import BasecampClient
 from basecamp_fastmcp import call_tool_unwrapped, mcp as fastmcp_server
 import payload_shaping as _shape
 from search_utils import BasecampSearch
+from id_checks import require_id
 import sign_in_messages
 import token_storage
 import auth_manager
@@ -1180,6 +1181,8 @@ class MCPServer:
                 results = {}
 
                 if project_id:
+                    # Search swallows per-request errors, so refuse a bad ID up front.
+                    require_id("project_id", project_id)
                     # Search within specific project
                     results["todolists"] = search.search_todolists(query, project_id)
                     results["todos"] = search.search_todos(query, project_id)

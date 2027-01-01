@@ -42,41 +42,41 @@ def test_bookmark_lifecycle_uses_recording_routes():
     delete_response = MagicMock(status_code=204)
 
     with patch.object(client, "get", return_value=get_response) as get:
-        assert client.get_bookmark_status("recording-1") == {"bookmarked": True}
+        assert client.get_bookmark_status("201") == {"bookmarked": True}
     with patch.object(client, "post", return_value=create_response) as post:
-        assert client.create_bookmark("recording-1") is True
+        assert client.create_bookmark("201") is True
     with patch.object(client, "delete", return_value=delete_response) as delete:
-        assert client.delete_bookmark("recording-1") is True
+        assert client.delete_bookmark("201") is True
 
-    get.assert_called_once_with("recordings/recording-1/bookmark.json")
-    post.assert_called_once_with("recordings/recording-1/bookmark.json")
-    delete.assert_called_once_with("recordings/recording-1/bookmark.json")
+    get.assert_called_once_with("recordings/201/bookmark.json")
+    post.assert_called_once_with("recordings/201/bookmark.json")
+    delete.assert_called_once_with("recordings/201/bookmark.json")
 
 
 def test_note_and_calendar_clients_use_documented_payloads():
     client = BasecampClient.__new__(BasecampClient)
     get_response = MagicMock(status_code=200)
-    get_response.json.side_effect = [{"content": "old"}, {"id": "cal-1"}]
+    get_response.json.side_effect = [{"content": "old"}, {"id": "601"}]
     put_response = MagicMock(status_code=200)
-    put_response.json.side_effect = [{"content": "new"}, {"id": "cal-1", "color": "blue"}]
+    put_response.json.side_effect = [{"content": "new"}, {"id": "601", "color": "blue"}]
 
     with patch.object(client, "get", return_value=get_response) as get:
         assert client.get_my_note() == {"content": "old"}
-        assert client.get_calendar("cal-1") == {"id": "cal-1"}
+        assert client.get_calendar("601") == {"id": "601"}
     with patch.object(client, "put", return_value=put_response) as put:
         assert client.update_my_note("new") == {"content": "new"}
-        assert client.update_calendar("cal-1", "blue") == {"id": "cal-1", "color": "blue"}
+        assert client.update_calendar("601", "blue") == {"id": "601", "color": "blue"}
 
     assert get.call_args_list[0].args == ("my/notes.json",)
-    assert get.call_args_list[1].args == ("calendars/cal-1.json",)
+    assert get.call_args_list[1].args == ("calendars/601.json",)
     assert put.call_args_list[0].args == ("my/notes.json", {"note": {"content": "new"}})
-    assert put.call_args_list[1].args == ("calendars/cal-1.json", {"calendar": {"color": "blue"}})
+    assert put.call_args_list[1].args == ("calendars/601.json", {"calendar": {"color": "blue"}})
 
 
 def test_calendar_client_rejects_unknown_color():
     client = BasecampClient.__new__(BasecampClient)
     try:
-        client.update_calendar("cal-1", "chartreuse")
+        client.update_calendar("601", "chartreuse")
     except ValueError as exc:
         assert "color must be one of" in str(exc)
     else:
@@ -103,12 +103,12 @@ def test_personal_surface_tools_return_structured_results():
     client.get_my_drafts.return_value = [{"id": "draft-1"}]
     client.get_my_note.return_value = {"content": "old"}
     client.update_my_note.return_value = {"content": "new"}
-    client.get_calendar.return_value = {"id": "cal-1"}
-    client.update_calendar.return_value = {"id": "cal-1", "color": "blue"}
+    client.get_calendar.return_value = {"id": "601"}
+    client.update_calendar.return_value = {"id": "601", "color": "blue"}
 
     async def run():
         with patch.object(basecamp_fastmcp, "_get_basecamp_client", return_value=client):
-            return await basecamp_fastmcp.get_my_bookmarks(5), await basecamp_fastmcp.get_bookmark_status("recording-1"), await basecamp_fastmcp.create_bookmark("recording-1"), await basecamp_fastmcp.delete_bookmark("recording-1"), await basecamp_fastmcp.get_my_drafts(5), await basecamp_fastmcp.get_my_note(), await basecamp_fastmcp.update_my_note("new"), await basecamp_fastmcp.get_calendar("cal-1"), await basecamp_fastmcp.update_calendar("cal-1", "blue")
+            return await basecamp_fastmcp.get_my_bookmarks(5), await basecamp_fastmcp.get_bookmark_status("201"), await basecamp_fastmcp.create_bookmark("201"), await basecamp_fastmcp.delete_bookmark("201"), await basecamp_fastmcp.get_my_drafts(5), await basecamp_fastmcp.get_my_note(), await basecamp_fastmcp.update_my_note("new"), await basecamp_fastmcp.get_calendar("601"), await basecamp_fastmcp.update_calendar("601", "blue")
 
     results = asyncio.run(run())
     assert results[0]["count"] == 1
@@ -118,5 +118,5 @@ def test_personal_surface_tools_return_structured_results():
     assert results[4]["drafts"] == [{"id": "draft-1"}]
     assert results[5]["note"] == {"content": "old"}
     assert results[6]["note"] == {"content": "new"}
-    assert results[7]["calendar"] == {"id": "cal-1"}
+    assert results[7]["calendar"] == {"id": "601"}
     assert results[8]["calendar"]["color"] == "blue"

@@ -29,10 +29,10 @@ def test_create_message_publishes_by_default():
 
     with patch("basecamp_client.requests.post", return_value=_created_response({"id": "msg-1"})) as mock_post:
         result = client.create_message(
-            "project-1",
+            "101",
             "Kickoff",
             "<div>Hello</div>",
-            message_board_id="board-1",
+            message_board_id="3101",
         )
 
     assert result == {"id": "msg-1"}
@@ -48,10 +48,10 @@ def test_create_message_draft_omits_status():
 
     with patch("basecamp_client.requests.post", return_value=_created_response({"id": "msg-1"})) as mock_post:
         result = client.create_message(
-            "project-1",
+            "101",
             "Kickoff",
             "<div>Hello</div>",
-            message_board_id="board-1",
+            message_board_id="3101",
             status=None,
         )
 
@@ -67,8 +67,8 @@ def test_create_document_draft_omits_status():
 
     with patch("basecamp_client.requests.post", return_value=_created_response({"id": "doc-1"})) as mock_post:
         result = client.create_document(
-            "project-1",
-            "vault-1",
+            "101",
+            "3901",
             "Plan",
             "<div>Draft</div>",
             status=None,
@@ -105,10 +105,10 @@ def test_cli_create_message_draft_passes_status_none(mock_get_token, mock_auth):
         result = server._execute_tool(
             "create_message",
             {
-                "project_id": "project-1",
+                "project_id": "101",
                 "subject": "Kickoff",
                 "content": "<div>Hello</div>",
-                "message_board_id": "board-1",
+                "message_board_id": "3101",
                 "publish": False,
             },
         )
@@ -116,10 +116,10 @@ def test_cli_create_message_draft_passes_status_none(mock_get_token, mock_auth):
     assert result["status"] == "success"
     assert result["result"] == "Message 'Kickoff' drafted successfully"
     mock_create.assert_called_once_with(
-        "project-1",
+        "101",
         "Kickoff",
         "<div>Hello</div>",
-        message_board_id="board-1",
+        message_board_id="3101",
         category_id=None,
         status=None,
     )
@@ -135,10 +135,10 @@ def test_cli_create_message_string_false_publish_drafts(mock_get_token, mock_aut
         result = server._execute_tool(
             "create_message",
             {
-                "project_id": "project-1",
+                "project_id": "101",
                 "subject": "Kickoff",
                 "content": "<div>Hello</div>",
-                "message_board_id": "board-1",
+                "message_board_id": "3101",
                 "publish": "false",
             },
         )
@@ -158,20 +158,20 @@ def test_cli_create_draft_message_passes_status_none(mock_get_token, mock_auth):
         result = server._execute_tool(
             "create_draft_message",
             {
-                "project_id": "project-1",
+                "project_id": "101",
                 "subject": "Kickoff",
                 "content": "<div>Hello</div>",
-                "message_board_id": "board-1",
+                "message_board_id": "3101",
             },
         )
 
     assert result["status"] == "success"
     assert result["result"] == "Message 'Kickoff' drafted successfully"
     mock_create.assert_called_once_with(
-        "project-1",
+        "101",
         "Kickoff",
         "<div>Hello</div>",
-        message_board_id="board-1",
+        message_board_id="3101",
         category_id=None,
         status=None,
     )
@@ -187,8 +187,8 @@ def test_cli_create_document_draft_passes_status_none(mock_get_token, mock_auth)
         result = server._execute_tool(
             "create_document",
             {
-                "project_id": "project-1",
-                "vault_id": "vault-1",
+                "project_id": "101",
+                "vault_id": "3901",
                 "title": "Plan",
                 "content": "<div>Draft</div>",
                 "publish": False,
@@ -198,8 +198,8 @@ def test_cli_create_document_draft_passes_status_none(mock_get_token, mock_auth)
     assert result["status"] == "success"
     assert result["result"] == "Document 'Plan' drafted successfully"
     mock_create.assert_called_once_with(
-        "project-1",
-        "vault-1",
+        "101",
+        "3901",
         "Plan",
         "<div>Draft</div>",
         status=None,
@@ -216,8 +216,8 @@ def test_cli_create_document_string_zero_publish_drafts(mock_get_token, mock_aut
         result = server._execute_tool(
             "create_document",
             {
-                "project_id": "project-1",
-                "vault_id": "vault-1",
+                "project_id": "101",
+                "vault_id": "3901",
                 "title": "Plan",
                 "content": "<div>Draft</div>",
                 "publish": "0",
@@ -239,8 +239,8 @@ def test_cli_create_draft_document_passes_status_none(mock_get_token, mock_auth)
         result = server._execute_tool(
             "create_draft_document",
             {
-                "project_id": "project-1",
-                "vault_id": "vault-1",
+                "project_id": "101",
+                "vault_id": "3901",
                 "title": "Plan",
                 "content": "<div>Draft</div>",
             },
@@ -249,8 +249,8 @@ def test_cli_create_draft_document_passes_status_none(mock_get_token, mock_auth)
     assert result["status"] == "success"
     assert result["result"] == "Document 'Plan' drafted successfully"
     mock_create.assert_called_once_with(
-        "project-1",
-        "vault-1",
+        "101",
+        "3901",
         "Plan",
         "<div>Draft</div>",
         status=None,
