@@ -4,10 +4,12 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [1.2.1] - 2027-01-01
 
+**To update:** run `uvx basecamp-mcp-server@latest --version` and check it says 1.2.1 or later, then restart your AI app. Restarting alone may keep the old copy.
+
 ### Security
 
 - **Over HTTP, no tool reads files on the server.** `create_attachment` and `update_account_logo` took a file path and read it on the machine running the server, so a signed-in user of a web server could upload its files, including its settings and other people's sign-ins, into their own Basecamp. Both now refuse over HTTP. If you ran `serve` with people you don't fully trust, change your app's Client Secret at launchpad.37signals.com, delete `http_oauth.json`, and ask everyone to remove the app under their Basecamp sign-ins and connect again.
-- **Stricter download addresses.** Ambiguous addresses and redirects that are not https are refused.
+- **Update now: a crafted download address could send your Basecamp sign-in token to another site.** In 1.0.0 to 1.2.0, `download_attachment` accepted an address that looked like Basecamp but was sent elsewhere, with your access token. This affected both stdio and HTTP. It is now refused. If your assistant may have been asked to download from an address that does not start with `https://3.basecampapi.com/` (for example by text in a message or comment it read), treat that sign-in as exposed: remove this app's access from your 37signals account or ask 37signals support to revoke it, then run `login` again. Basecamp says access tokens expire after two weeks. Redirects that are not https are also refused.
 - **IDs must be plain numbers.** Anything else is refused before a request is made, so a crafted ID can't point a request at a different address.
 
 ### Changed
